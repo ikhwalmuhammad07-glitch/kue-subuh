@@ -21,19 +21,45 @@ if($status != ""){
 }
 
 $sql .= " ORDER BY created_at DESC";
-
 $data = $conn->query($sql);
 
 /* =========================
    STATISTIK
 ========================= */
-$total        = $conn->query("SELECT COUNT(*) total FROM pesanan")->fetch_assoc()['total'];
-$menunggu     = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='Menunggu'")->fetch_assoc()['total'];
-$diproses     = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='Diproses'")->fetch_assoc()['total'];
-$selesai      = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='Selesai'")->fetch_assoc()['total'];
-$dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='Dibatalkan'")->fetch_assoc()['total'];
-?>
+$total = $conn->query("SELECT COUNT(*) total FROM pesanan")->fetch_assoc()['total'];
 
+$menunggu = $conn->query("
+SELECT COUNT(*) total FROM pesanan
+WHERE status='Menunggu Pembayaran'
+")->fetch_assoc()['total'];
+
+$diproses = $conn->query("
+SELECT COUNT(*) total FROM pesanan
+WHERE status='Diproses'
+")->fetch_assoc()['total'];
+
+$selesai = $conn->query("
+SELECT COUNT(*) total FROM pesanan
+WHERE status='Selesai'
+")->fetch_assoc()['total'];
+
+$dibatalkan = $conn->query("
+SELECT COUNT(*) total FROM pesanan
+WHERE status='Dibatalkan'
+")->fetch_assoc()['total'];
+
+/* =========================
+   LIST STATUS
+========================= */
+$list = [
+    "Menunggu Pembayaran",
+    "Menunggu Verifikasi",
+    "Diproses",
+    "Diantar",
+    "Selesai",
+    "Dibatalkan"
+];
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -51,7 +77,7 @@ $dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='D
 
     <a href="dashboard.php">📊 Dashboard</a>
     <a href="produk.php">📦 Produk</a>
-    <a href="pesanan.php">🚚 Pesanan</a>
+    <a href="pesanan.php" class="active">🚚 Pesanan</a>
 
     <p class="menu-title">KEUANGAN</p>
 
@@ -69,13 +95,11 @@ $dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='D
 <div class="page-header-admin">
     <div>
         <h1>Pesanan</h1>
-        <p>Kelola pesanan pelanggan</p>
+        <p>Kelola pesanan pelanggan Kue Subuh</p>
     </div>
 </div>
 
-<!-- =========================
-     KARTU STATISTIK
-========================= -->
+<!-- KARTU STATISTIK -->
 <div class="order-stats">
 
     <div class="order-card total">
@@ -84,7 +108,7 @@ $dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='D
     </div>
 
     <div class="order-card wait">
-        <span>Menunggu</span>
+        <span>Menunggu Bayar</span>
         <h2><?= $menunggu ?></h2>
     </div>
 
@@ -105,9 +129,7 @@ $dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='D
 
 </div>
 
-<!-- =========================
-     SEARCH & FILTER
-========================= -->
+<!-- FILTER -->
 <div class="admin-card">
 
 <form method="GET" class="order-toolbar">
@@ -116,34 +138,31 @@ $dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='D
         type="text"
         name="cari"
         placeholder="🔍 Cari nama / nomor pesanan"
-        value="<?= htmlspecialchars($_GET['cari'] ?? '') ?>"
+        value="<?= htmlspecialchars($cari) ?>"
     >
 
     <select name="status">
         <option value="">Semua Status</option>
-        <?php
-        $list = ["Menunggu","Diproses","Diantar","Selesai","Dibatalkan","Siap Diambil"];
-        foreach($list as $s):
-        ?>
-        <option value="<?= $s ?>" <?= (($_GET['status'] ?? '')==$s) ? 'selected' : '' ?>>
+
+        <?php foreach($list as $s): ?>
+        <option value="<?= $s ?>" <?= ($status==$s)?'selected':'' ?>>
             <?= $s ?>
         </option>
         <?php endforeach; ?>
+
     </select>
 
     <button class="btn-filter">Cari</button>
 
 </form>
 
-<!-- =========================
-     TABEL
-========================= -->
-
+<!-- TABEL -->
 <table class="table">
 
 <tr>
     <th>No</th>
     <th>Pelanggan</th>
+    <th>Pembayaran</th>
     <th>Kurir</th>
     <th>Total</th>
     <th>Status</th>
@@ -161,6 +180,8 @@ $dibatalkan   = $conn->query("SELECT COUNT(*) total FROM pesanan WHERE status='D
     <small><?= htmlspecialchars($p['no_hp']) ?></small>
 </td>
 
+<td><?= htmlspecialchars($p['metode_bayar']) ?></td>
+
 <td>
 <?php
 switch($p['kurir']){
@@ -170,7 +191,6 @@ switch($p['kurir']){
 
     case "SPX":
     case "SPX Express":
-    case "ShopeeFood":
         echo "📦 SPX Express";
         break;
 
@@ -185,60 +205,74 @@ switch($p['kurir']){
 </td>
 
 <td>
-Rp <?= number_format($p['total'],0,',','.') ?>
+    Rp <?= number_format($p['total'],0,',','.') ?>
 </td>
 
 <td>
 
 <?php
-$class = "menunggu";
-if($p['status']=="Selesai") $class="selesai";
-elseif($p['status']=="Diantar") $class="diantar";
-elseif($p['status']=="Diproses") $class="diproses";
-elseif($p['status']=="Dibatalkan") $class="dibatalkan";
+$class="menunggu";
+
+switch($p['status']){
+
+    case "Menunggu Verifikasi":
+        $class="verifikasi";
+        break;
+
+    case "Diproses":
+        $class="diproses";
+        break;
+
+    case "Diantar":
+        $class="diantar";
+        break;
+
+    case "Selesai":
+        $class="selesai";
+        break;
+
+    case "Dibatalkan":
+        $class="dibatalkan";
+        break;
+}
 ?>
 
 <span class="status <?= $class ?>">
-    <?= $p['status'] ?>
+    <?= htmlspecialchars($p['status']) ?>
 </span>
 
 </td>
 
 <td>
 
-<?php if($p['status']=="Dibatalkan"): ?>
+<form action="update_status.php" method="POST" class="aksi-form">
 
-<a href="detail_pesanan.php?id=<?= $p['id'] ?>" class="btn-detail">👁</a>
+    <input type="hidden" name="id" value="<?= $p['id'] ?>">
 
-<?php else: ?>
+    <select name="status" class="status-select">
 
-<form action="update_status.php" method="post" class="aksi-form">
+        <?php foreach($list as $s): ?>
 
-<input type="hidden" name="id" value="<?= $p['id'] ?>">
+        <option
+            value="<?= $s ?>"
+            <?= ($p['status']==$s)?'selected':'' ?>
+        >
+            <?= $s ?>
+        </option>
 
-<select name="status" class="status-select">
+        <?php endforeach; ?>
 
-<?php foreach($list as $s): ?>
+    </select>
 
-<option value="<?= $s ?>" <?= $p['status']==$s?'selected':'' ?>>
-<?= $s ?>
-</option>
+    <a href="detail_pesanan.php?id=<?= $p['id'] ?>" class="btn-detail">
+        👁
+    </a>
 
-<?php endforeach; ?>
-
-</select>
-
-<a href="detail_pesanan.php?id=<?= $p['id'] ?>" class="btn-detail">
-👁
-</a>
-
-<button class="btn-save" type="submit">
-✓
-</button>
+    <button type="submit" class="btn-save">
+        ✓
+    </button>
 
 </form>
-
-<?php endif; ?>
 
 </td>
 

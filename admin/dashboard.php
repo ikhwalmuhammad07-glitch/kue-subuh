@@ -54,7 +54,9 @@ $pengeluaranHari = $conn->query("
 
 $labaHari = $pemasukanHari - $pengeluaranHari;
 
-/* STATISTIK LABA 30 HARI */
+/* =========================
+   GRAFIK LABA
+========================= */
 $grafik = $conn->query("
     SELECT tanggal, laba
     FROM reset_harian
@@ -93,120 +95,122 @@ $grafik = $conn->query("
     </aside>
 
     <!-- CONTENT -->
-<main class="content">
+    <main class="content">
 
-    <!-- HEADER -->
-    <div class="page-header-admin">
-        <div>
-            <h1>Dashboard Admin</h1>
-            <p>Selamat datang di Sistem Kue Subuh</p>
-        </div>
-    </div>
-
-    <!-- KEUANGAN HARI INI -->
-    <div class="stats">
-
-        <div class="stat-card green">
-            <h4>💰 Pemasukan Hari Ini</h4>
-            <h2>Rp <?= number_format($pemasukanHari,0,',','.') ?></h2>
+        <!-- HEADER -->
+        <div class="page-header-admin">
+            <div>
+                <h1>Dashboard Admin</h1>
+                <p>Selamat datang di Sistem Kue Subuh</p>
+            </div>
         </div>
 
-        <div class="stat-card red">
-            <h4>💸 Pengeluaran Hari Ini</h4>
-            <h2>Rp <?= number_format($pengeluaranHari,0,',','.') ?></h2>
+        <!-- KEUANGAN -->
+        <div class="stats">
+
+            <div class="stat-card green">
+                <h4>💰 Pemasukan Hari Ini</h4>
+                <h2>Rp <?= number_format($pemasukanHari,0,',','.') ?></h2>
+            </div>
+
+            <div class="stat-card red">
+                <h4>💸 Pengeluaran Hari Ini</h4>
+                <h2>Rp <?= number_format($pengeluaranHari,0,',','.') ?></h2>
+            </div>
+
+            <div class="stat-card blue">
+                <h4>📈 Laba Hari Ini</h4>
+                <h2>Rp <?= number_format($labaHari,0,',','.') ?></h2>
+            </div>
+
         </div>
 
-        <div class="stat-card blue">
-            <h4>📈 Laba Hari Ini</h4>
-            <h2>Rp <?= number_format($labaHari,0,',','.') ?></h2>
+        <!-- STATISTIK TOKO -->
+        <div class="admin-grid">
+
+            <div class="stat">
+                <h3>📦 Produk</h3>
+                <h2><?= $jmlProduk ?></h2>
+            </div>
+
+            <div class="stat">
+                <h3>👥 Pelanggan</h3>
+                <h2><?= $jmlUser ?></h2>
+            </div>
+
+            <div class="stat">
+                <h3>🛵 Pesanan Hari Ini</h3>
+                <h2><?= $jmlPesanan ?></h2>
+            </div>
+
+            <div class="stat-card cancel">
+                <h4>❌ Dibatalkan Hari Ini</h4>
+                <h2><?= $dibatalkan ?></h2>
+            </div>
+
         </div>
 
-    </div>
+        <!-- GRAFIK LABA -->
+        <div class="admin-card">
 
-    <!-- STATISTIK TOKO -->
-    <div class="admin-grid">
+            <h3>📊 Statistik Laba 30 Hari Terakhir</h3>
 
-        <div class="stat">
-            <h3>📦 Produk</h3>
-            <h2><?= $jmlProduk ?></h2>
+            <table class="table">
+                <tr>
+                    <th>Tanggal</th>
+                    <th>Status</th>
+                    <th>Laba</th>
+                </tr>
+
+                <?php while($g=$grafik->fetch_assoc()): ?>
+                <tr>
+
+                    <td><?= date("d M Y",strtotime($g['tanggal'])) ?></td>
+
+                    <td>
+                        <?php if($g['laba']>=0): ?>
+                            <span class="status selesai">🟢 Untung</span>
+                        <?php else: ?>
+                            <span class="status dibatalkan">🔴 Rugi</span>
+                        <?php endif; ?>
+                    </td>
+
+                    <td style="font-weight:700;color:<?= $g['laba']>=0 ? '#2E7D32' : '#C62828' ?>;">
+                        Rp <?= number_format(abs($g['laba']),0,',','.') ?>
+                    </td>
+
+                </tr>
+                <?php endwhile; ?>
+
+            </table>
+
         </div>
 
-        <div class="stat">
-            <h3>👥 Pelanggan</h3>
-            <h2><?= $jmlUser ?></h2>
+        <!-- RINGKASAN -->
+        <div class="admin-card">
+
+            <h3>📅 Ringkasan Hari Ini</h3>
+
+            <p>
+                Tanggal :
+                <strong><?= date("d F Y") ?></strong>
+            </p>
+
+            <p>
+                Hari ini terdapat
+                <strong><?= $jmlPesanan ?></strong> pesanan,
+                dengan laba sementara sebesar
+                <strong>Rp <?= number_format($labaHari,0,',','.') ?></strong>.
+            </p>
+
+            <p>
+                Pesanan yang dibatalkan hari ini:
+                <strong><?= $dibatalkan ?></strong> pesanan.
+            </p>
+
         </div>
 
-        <div class="stat">
-            <h3>🛵 Pesanan Hari Ini</h3>
-            <h2><?= $jmlPesanan ?></h2>
-        </div>
-
-        <div class="stat-card cancel">
-            <h4>❌ Dibatalkan</h4>
-            <h2><?= $dibatalkan ?></h2>
-        </div>
-
-    </div>
-
-    <!-- STATISTIK LABA 30 HARI -->
-    <div class="admin-card">
-
-        <h3>📊 Statistik Laba 30 Hari Terakhir</h3>
-
-        <table class="table">
-
-            <tr>
-                <th>Tanggal</th>
-                <th>Status</th>
-                <th>Laba</th>
-            </tr>
-
-            <?php while($g = $grafik->fetch_assoc()): ?>
-
-            <tr>
-
-                <td><?= date("d M Y", strtotime($g['tanggal'])) ?></td>
-
-                <td>
-                    <?php if($g['laba'] >= 0): ?>
-                        <span class="status selesai">🟢 Untung</span>
-                    <?php else: ?>
-                        <span class="status dibatalkan">🔴 Rugi</span>
-                    <?php endif; ?>
-                </td>
-
-                <td style="font-weight:700;color:<?= $g['laba'] >= 0 ? '#2E7D32' : '#C62828' ?>;">
-                    Rp <?= number_format(abs($g['laba']),0,',','.') ?>
-                </td>
-
-            </tr>
-
-            <?php endwhile; ?>
-
-        </table>
-
-    </div>
-
-    <!-- RINGKASAN -->
-    <div class="admin-card">
-
-        <h3>📅 Ringkasan Hari Ini</h3>
-
-        <p>
-            Tanggal :
-            <strong><?= date("d F Y") ?></strong>
-        </p>
-
-        <p>
-            Hari ini terdapat
-            <strong><?= $jmlPesanan ?></strong> pesanan,
-            dengan laba sementara sebesar
-            <strong>Rp <?= number_format($labaHari,0,',','.') ?></strong>.
-        </p>
-
-    </div>
-
-</main>
+    </main>
 
 </div>
 

@@ -23,7 +23,7 @@ $telepon    = trim($_POST["telepon"]);
 $alamat     = trim($_POST["alamat"]);
 $pembayaran = $_POST["pembayaran"];
 $metode     = $_POST["kurir"];
-$jarak      = (int) ($_POST["jarak"] ?? 0);
+$jarak      = (int)($_POST["jarak"] ?? 0);
 $promo      = strtoupper(trim($_POST["promo"] ?? ""));
 
 /* =========================
@@ -41,21 +41,20 @@ if (($metode == "Delivery" || $metode == "SPX") && $subtotal < 30000) {
 }
 
 /* =========================
-   ONGKIR & KURIR
+   ONGKIR
 ========================= */
 $ongkir = 0;
 $kurir  = $metode;
 
 if ($metode == "Ambil di Tempat") {
 
-    $kurir  = "Ambil di Tempat";
+    $kurir = "Ambil di Tempat";
     $ongkir = 0;
 
 } elseif ($metode == "Delivery") {
 
-    // Delivery maksimal 10 km
     if ($jarak > 10) {
-        $_SESSION["error"] = "Delivery hanya tersedia untuk jarak maksimal 10 km.";
+        $_SESSION["error"] = "Delivery maksimal 10 km.";
         header("Location: checkout.php");
         exit;
     }
@@ -68,7 +67,6 @@ if ($metode == "Ambil di Tempat") {
         $ongkir = 8000;
     }
 
-    // Gratis ongkir
     if ($subtotal >= 75000) {
         $ongkir = 0;
     }
@@ -77,19 +75,18 @@ if ($metode == "Ambil di Tempat") {
 
 } elseif ($metode == "SPX") {
 
-    // SPX hanya 11–15 km
     if ($jarak < 11 || $jarak > 15) {
-        $_SESSION["error"] = "SPX hanya tersedia untuk jarak 11–15 km.";
+        $_SESSION["error"] = "SPX hanya 11–15 km.";
         header("Location: checkout.php");
         exit;
     }
 
-    $kurir  = "SPX Express";
+    $kurir = "SPX Express";
     $ongkir = 15000;
 }
 
 /* =========================
-   DISKON PROMO
+   PROMO
 ========================= */
 $diskon = 0;
 
@@ -98,18 +95,24 @@ if ($promo == "HEMAT5K" && $subtotal >= 30000) {
 }
 
 /* =========================
-   TOTAL
+   TOTAL & STATUS
 ========================= */
-$total  = $subtotal + $ongkir - $diskon;
-$status = "Menunggu";
+$total = $subtotal + $ongkir - $diskon;
+
+/* COD langsung diproses, Transfer & QRIS menunggu pembayaran */
+if ($pembayaran == "COD") {
+    $status = "Diproses";
+} else {
+    $status = "Menunggu Pembayaran";
+}
 
 /* =========================
    SIMPAN PESANAN
 ========================= */
 $stmt = $conn->prepare("
-    INSERT INTO pesanan
-    (user_id, nama_penerima, no_hp, alamat, metode_bayar, kurir, total, status)
-    VALUES (?,?,?,?,?,?,?,?)
+INSERT INTO pesanan
+(user_id, nama_penerima, no_hp, alamat, metode_bayar, kurir, total, status)
+VALUES (?,?,?,?,?,?,?,?)
 ");
 
 $stmt->bind_param(
@@ -133,27 +136,27 @@ $idPesanan = $conn->insert_id;
 $nomor = str_pad($idPesanan, 3, "0", STR_PAD_LEFT);
 
 $update = $conn->prepare("
-    UPDATE pesanan
-    SET nomor_pesanan=?
-    WHERE id=?
+UPDATE pesanan
+SET nomor_pesanan=?
+WHERE id=?
 ");
 
 $update->bind_param("si", $nomor, $idPesanan);
 $update->execute();
 
 /* =========================
-   SIMPAN DETAIL PESANAN
+   DETAIL PESANAN
 ========================= */
 $detail = $conn->prepare("
-    INSERT INTO detail_pesanan
-    (pesanan_id, produk_id, qty, harga, subtotal)
-    VALUES (?,?,?,?,?)
+INSERT INTO detail_pesanan
+(pesanan_id, produk_id, qty, harga, subtotal)
+VALUES (?,?,?,?,?)
 ");
 
 $stok = $conn->prepare("
-    UPDATE produk
-    SET stok = stok - ?
-    WHERE id=?
+UPDATE produk
+SET stok = stok - ?
+WHERE id=?
 ");
 
 foreach ($items as $item) {
@@ -184,8 +187,22 @@ foreach ($items as $item) {
 unset($_SESSION["cart"]);
 
 /* =========================
-   REDIRECT
+   REDIRECT SESUAI PEMBAYARAN
 ========================= */
-header("Location: sukses.php?id=".$idPesanan);
+if ($pembayaran == "Transfer Bank") {
+
+    header("Location: pembayaran.php?id=".$idPesanan);
+
+} elseif ($pembayaran == "QRIS") {
+
+    header("Location: pembayaran_qris.php?id=".$idPesanan);
+
+} else {
+
+    // COD
+    header("Location: sukses.php?id=".$idPesanan);
+
+}
+
 exit;
 ?>

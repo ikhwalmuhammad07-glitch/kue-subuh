@@ -1,50 +1,66 @@
+
 <?php
 require "koneksi.php";
 require "functions.php";
 
-if(!isset($_SESSION["user"])){
+if (!isset($_SESSION["user"])) {
     header("Location: login.php");
     exit;
 }
 
-$user = $_SESSION["user"];
-$user_id = $user["id"];
+$user_id = (int)$_SESSION["user"]["id"];
 
-/* =========================
-   HITUNG STATISTIK
-========================= */
-
-/* Item Keranjang */
-$itemKeranjang = 0;
-
-if(isset($_SESSION["cart"])){
-    foreach($_SESSION["cart"] as $qty){
-        $itemKeranjang += $qty;
-    }
-}
-
-/* Total belanja & pesanan selesai */
-$q = $conn->prepare("
-SELECT
-COUNT(*) AS total_pesanan,
-COALESCE(SUM(total),0) AS total_belanja
-FROM pesanan
-WHERE user_id=? AND status='Selesai'
-");
-$q->bind_param("i",$user_id);
-$q->execute();
-$data = $q->get_result()->fetch_assoc();
-
-$pesananSelesai = $data["total_pesanan"];
-$poin = floor($data["total_belanja"]/1000);
-
-/* Ambil data user terbaru */
+/* DATA USER TERBARU */
 $getUser = $conn->prepare("SELECT * FROM users WHERE id=?");
-$getUser->bind_param("i",$user_id);
+$getUser->bind_param("i", $user_id);
 $getUser->execute();
 $user = $getUser->get_result()->fetch_assoc();
 
-$title="Akun Saya";
+if (!$user) {
+    session_destroy();
+    header("Location: login.php");
+    exit;
+}
+
+$_SESSION["user"] = array_merge($_SESSION["user"], $user);
+
+/* STATISTIK KERANJANG */
+$itemKeranjang = 0;
+
+if (isset($_SESSION["cart"])) {
+    foreach ($_SESSION["cart"] as $qty) {
+        $itemKeranjang += (int)$qty;
+    }
+}
+
+/* STATISTIK PESANAN */
+$q = $conn->prepare("
+    SELECT
+        COUNT(*) AS total_pesanan,
+        COALESCE(SUM(total), 0) AS total_belanja
+    FROM pesanan
+    WHERE user_id=? AND status='Selesai'
+");
+
+$q->bind_param("i", $user_id);
+$q->execute();
+$data = $q->get_result()->fetch_assoc();
+
+$pesananSelesai = (int)$data["total_pesanan"];
+$poin = (int)floor((float)$data["total_belanja"] / 1000);
+
+/* WISHLIST */
+$wishQuery = $conn->prepare("
+    SELECT COUNT(*) AS total
+    FROM wishlist
+    WHERE user_id=?
+");
+
+$wishQuery->bind_param("i", $user_id);
+$wishQuery->execute();
+$totalWishlist = (int)$wishQuery->get_result()->fetch_assoc()["total"];
+
+$title = "Akun Saya";
 require "header.php";
 ?>
 
@@ -55,10 +71,8 @@ require "header.php";
 </section>
 
 <section class="akun-page">
-
 <div class="akun-grid">
 
-    <!-- ================= SIDEBAR ================= -->
     <aside class="akun-sidebar">
 
         <img src="assets/profile2.jpg" class="akun-photo" alt="Profile">
@@ -70,10 +84,45 @@ require "header.php";
         </span>
 
         <div class="akun-menu">
-            <a class="active" href="akun.php">👤 Akun Saya</a>
-            <a href="pesanan_saya.php">🛵 Pesanan Saya</a>
-            <a href="reward.php">🎁 Reward</a>
-            <a href="faq.php">❓ FAQ</a>
+
+            <a class="active" href="akun.php">
+                <span class="menu-icon">👤</span>
+                <span class="menu-text">Akun Saya</span>
+            </a>
+
+            <a href="pesanan_saya.php">
+                <span class="menu-icon">🛵</span>
+                <span class="menu-text">Pesanan Saya</span>
+            </a>
+
+            <a href="wishlist.php">
+                <span class="menu-icon">♡</span>
+                <span class="menu-text">Wishlist</span>
+                <span class="wishlist-count">
+                    <?= $totalWishlist ?>
+                </span>
+            </a>
+
+            <a href="reward.php">
+                <span class="menu-icon">🎁</span>
+                <span class="menu-text">Reward</span>
+            </a>
+
+            <a href="pengembalian_saya.php">
+                <span class="menu-icon">🔄</span>
+                <span class="menu-text">Riwayat Pengembalian</span>
+            </a>
+
+            <a href="pengaturan_pengguna.php">
+                <span class="menu-icon">⚙️</span>
+                <span class="menu-text">Pengaturan Pengguna</span>
+            </a>
+
+            <a href="faq.php">
+                <span class="menu-icon">❓</span>
+                <span class="menu-text">FAQ</span>
+            </a>
+
         </div>
 
         <a href="logout.php" class="logout-profile">
@@ -82,7 +131,6 @@ require "header.php";
 
     </aside>
 
-    <!-- ================= KONTEN ================= -->
     <div class="akun-content">
 
         <div class="profile-card">
@@ -103,7 +151,11 @@ require "header.php";
                 <div class="info-item">
                     <span>📱 WhatsApp</span>
                     <strong>
-                        <?= !empty($user["telepon"]) ? htmlspecialchars($user["telepon"]) : "Belum diisi" ?>
+                        <?= !empty($user["telepon"])
+                            ? htmlspecialchars($user["telepon"])
+                            : (!empty($user["no_hp"])
+                                ? htmlspecialchars($user["no_hp"])
+                                : "Belum diisi") ?>
                     </strong>
                 </div>
 
@@ -115,15 +167,15 @@ require "header.php";
                 <div class="info-item">
                     <span>📅 Bergabung</span>
                     <strong>
-                        <?= !empty($user["created_at"]) ? date("d M Y", strtotime($user["created_at"])) : date("d M Y") ?>
+                        <?= !empty($user["created_at"])
+                            ? date("d M Y", strtotime($user["created_at"]))
+                            : date("d M Y") ?>
                     </strong>
                 </div>
 
             </div>
 
         </div>
-
-        <!-- ================= STATISTIK ================= -->
 
         <div class="stat-profile">
 
@@ -144,15 +196,14 @@ require "header.php";
 
         </div>
 
-        <!-- ================= REWARD ================= -->
-
         <div class="reward-box">
 
             <div>
                 <h3>🎁 Reward Member</h3>
                 <p>
                     Kamu memiliki <b><?= $poin ?> poin</b>.
-                    Setiap pembelian Rp1.000 akan mendapatkan 1 poin dan dapat ditukar dengan hadiah menarik.
+                    Setiap pembelian Rp1.000 akan mendapatkan
+                    1 poin dan dapat ditukar dengan hadiah menarik.
                 </p>
             </div>
 
@@ -165,7 +216,6 @@ require "header.php";
     </div>
 
 </div>
-
 </section>
 
 <?php require "footer.php"; ?>

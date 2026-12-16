@@ -36,11 +36,7 @@ if(isset($_POST['simpan'])){
 
 <div class="admin">
 
-<aside class="sidebar">
-    <h2>Kue Subuh</h2>
-    <a href="dashboard.php">Dashboard</a>
-    <a href="produk.php">Produk</a>
-</aside>
+<?php include "sidebar.php"; ?>
 
 <main class="content">
 

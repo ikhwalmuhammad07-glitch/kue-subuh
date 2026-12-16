@@ -196,72 +196,79 @@ $sudahReview=$cek->get_result()->num_rows;
 
     </div>
 
-    <!-- ACTION -->
-    <div class="tracking-action">
+    
+<!-- ACTION -->
+<div class="tracking-action">
 
-        <?php if($p["status"]=="Menunggu Pembayaran"): ?>
+    <?php if($p["status"]=="Menunggu Pembayaran"): ?>
 
-            <?php if($p["metode_bayar"]=="Transfer Bank"): ?>
+        <?php if($p["metode_bayar"]=="Transfer Bank"): ?>
 
-                <a href="pembayaran.php?id=<?= $p["id"] ?>" class="btn-review">
-                    💳 Bayar Sekarang
-                </a>
+            <a href="pembayaran.php?id=<?= $p["id"] ?>" class="btn-review">
+                💳 Bayar Sekarang
+            </a>
 
-            <?php elseif($p["metode_bayar"]=="QRIS"): ?>
+        <?php elseif($p["metode_bayar"]=="QRIS"): ?>
 
-                <a href="pembayaran_qris.php?id=<?= $p["id"] ?>" class="btn-review">
-                    📱 Bayar QRIS
-                </a>
+            <a href="pembayaran_qris.php?id=<?= $p["id"] ?>" class="btn-review">
+                📱 Bayar QRIS
+            </a>
 
-            <?php else: ?>
-
-                <div class="review-done">
-                    💵 Pembayaran dilakukan saat pesanan diterima (COD)
-                </div>
-
-            <?php endif; ?>
-
-            <form action="batalkan_pesanan.php" method="post">
-                <input type="hidden" name="id" value="<?= $p["id"] ?>">
-                <button class="btn-outline">
-                    ❌ Batalkan Pesanan
-                </button>
-            </form>
-
-        <?php elseif($p["status"]=="Menunggu Verifikasi"): ?>
+        <?php else: ?>
 
             <div class="review-done">
-                ⏳ Bukti pembayaran sedang diverifikasi admin.
+                💵 Pembayaran dilakukan saat pesanan diterima (COD)
             </div>
 
-            <form action="batalkan_pesanan.php" method="post">
-                <input type="hidden" name="id" value="<?= $p["id"] ?>">
-                <button class="btn-outline">
-                    ❌ Batalkan Pesanan
-                </button>
-            </form>
+        <?php endif; ?>
 
-        <?php elseif($p["status"]=="Menunggu Refund"): ?>
+        <form action="batalkan_pesanan.php" method="post">
+            <input type="hidden" name="id" value="<?= $p["id"] ?>">
+            <button class="btn-outline">
+                ❌ Batalkan Pesanan
+            </button>
+        </form>
 
-            <div class="refund-wait">
-                <strong>💸 Refund Sedang Diproses</strong><br>
-                Dana akan dikembalikan maksimal 1×24 jam setelah diverifikasi admin.
-            </div>
+    <?php elseif($p["status"]=="Menunggu Verifikasi"): ?>
 
-        <?php elseif($p["status"]=="Refund Berhasil"): ?>
+        <div class="review-done">
+            ⏳ Bukti pembayaran sedang diverifikasi admin.
+        </div>
 
-            <div class="refund-success">
-                <strong>💰 Refund Berhasil</strong><br>
-                Dana telah berhasil dikembalikan ke metode pembayaran Anda.
-            </div>
+        <form action="batalkan_pesanan.php" method="post">
+            <input type="hidden" name="id" value="<?= $p["id"] ?>">
+            <button class="btn-outline">
+                ❌ Batalkan Pesanan
+            </button>
+        </form>
 
-        <?php elseif($p["status"]=="Selesai" && !$sudahReview): ?>
+    <?php elseif($p["status"]=="Menunggu Refund"): ?>
+
+        <div class="refund-wait">
+            <strong>💸 Refund Sedang Diproses</strong><br>
+            Dana akan dikembalikan maksimal 1×24 jam setelah diverifikasi admin.
+        </div>
+
+    <?php elseif($p["status"]=="Refund Berhasil"): ?>
+
+        <div class="refund-success">
+            <strong>💰 Refund Berhasil</strong><br>
+            Dana telah berhasil dikembalikan ke metode pembayaran Anda.
+        </div>
+
+    <?php elseif($p["status"]=="Selesai"): ?>
+
+        <a href="ajukan_pengembalian.php?id=<?= $p["id"] ?>" class="btn-review">
+            🔄 Ajukan Pengembalian / Penukaran
+        </a>
+
+        <?php if(!$sudahReview): ?>
 
             <a href="review.php?id=<?= $p["id"] ?>" class="btn-review">
                 ⭐ Beri Rating & Review
             </a>
 
-        <?php elseif($sudahReview): ?>
+        <?php else: ?>
 
             <div class="review-done">
                 ⭐ Terima kasih! Review Anda sudah terkirim.
@@ -269,7 +276,10 @@ $sudahReview=$cek->get_result()->num_rows;
 
         <?php endif; ?>
 
-    </div>
+    <?php endif; ?>
+
+</div>
+
 
 </div>
 

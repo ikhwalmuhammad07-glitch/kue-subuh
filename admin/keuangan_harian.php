@@ -96,23 +96,32 @@ $riwayatKeluar = $conn->query("
 
 <div class="admin">
 
+
 <!-- SIDEBAR -->
-<aside class="sidebar">
-    <h2>Kue Subuh</h2>
+    <aside class="sidebar">
+        <h2>Kue Subuh</h2>
 
-    <a href="dashboard.php">📊 Dashboard</a>
-    <a href="produk.php">📦 Produk</a>
-    <a href="pesanan.php">🚚 Pesanan</a>
+        <a href="dashboard.php">📊 Dashboard</a>
+        <a href="produk.php">📦 Produk</a>
+        <a href="pesanan.php">🚚 Pesanan</a>
+        <a href="pengembalian.php">↩️ Pengembalian & Penukaran</a>
 
-    <p class="menu-title">KEUANGAN</p>
+        <p class="menu-title">INVENTORI</p>
+        <a href="manajemen_stok.php">🥣 Manajemen Stok</a>
+        <a href="resep_produk.php">🧁 Resep Produk</a>
 
-    <a href="keuangan_harian.php">💰 Keuangan Harian</a>
-    <a href="keuangan_bulanan.php">📅 Keuangan Bulanan</a>
+        <p class="menu-title">KEUANGAN</p>
+        <a href="laporan_keuangan.php">💰 Laporan Keuangan</a>
 
-    <a href="../index.php" target="_blank">🌐 Lihat Website</a>
-    <a href="review.php">⭐ Review</a>
-    <a href="../logout.php">🚪 Logout</a>
-</aside>
+        <p class="menu-title">LOYALITAS PELANGGAN</p>
+        <a href="reward.php">🎁 Persetujuan Reward</a>
+        <a href="review.php">⭐ Review Pelanggan</a>
+
+        <p class="menu-title">LAINNYA</p>
+        <a href="../index.php" target="_blank">🌐 Lihat Website</a>
+        <a href="../logout.php">🚪 Logout</a>
+    </aside>
+
 
 <!-- CONTENT -->
 <main class="content">

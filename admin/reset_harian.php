@@ -2,174 +2,165 @@
 session_start();
 require "../koneksi.php";
 
-/* ==========================================
-   RESET KEUANGAN HARIAN → BULANAN
-========================================== */
+/* =========================================
+   CEK ADMIN
+========================================= */
+if (
+    !isset($_SESSION["user"]) ||
+    $_SESSION["user"]["role"] !== "admin"
+) {
+    header("Location: ../login.php");
+    exit;
+}
 
-$tgl = $_GET['tanggal'] ?? date("Y-m-d");
+/* =========================================
+   VALIDASI TANGGAL
+========================================= */
+$tanggal = $_GET["tanggal"] ?? date("Y-m-d");
 
-/* ==========================================
-   HITUNG TOTAL HARIAN
-========================================== */
+$date = DateTime::createFromFormat("!Y-m-d", $tanggal);
 
-$rowMasuk = $conn->query("
-    SELECT COALESCE(SUM(nominal),0) AS total
-    FROM pemasukan
-    WHERE tanggal='$tgl'
-")->fetch_assoc();
+if (!$date || $date->format("Y-m-d") !== $tanggal) {
+    die("Tanggal tidak valid.");
+}
 
-$rowKeluar = $conn->query("
-    SELECT COALESCE(SUM(nominal),0) AS total
-    FROM pengeluaran
-    WHERE tanggal='$tgl'
-")->fetch_assoc();
+$urlKembali = "laporan_keuangan.php?mode=harian&tanggal=" .
+              urlencode($tanggal);
 
-$pemasukan   = $rowMasuk['total'];
-$pengeluaran = $rowKeluar['total'];
-$laba        = $pemasukan - $pengeluaran;
+/* =========================================
+   MULAI TRANSAKSI
+========================================= */
+$conn->begin_transaction();
 
-/* ==========================================
-   UPDATE / INSERT RINGKASAN RESET
-========================================== */
+try {
 
-$cek = $conn->prepare("SELECT id FROM reset_harian WHERE tanggal=?");
-$cek->bind_param("s", $tgl);
-$cek->execute();
-
-if($cek->get_result()->num_rows > 0){
-
-    $update = $conn->prepare("
-        UPDATE reset_harian
-        SET pemasukan=?, pengeluaran=?, laba=?
-        WHERE tanggal=?
+    /* =====================================
+       CEK APAKAH SUDAH DIREKAP
+    ===================================== */
+    $stmt = $conn->prepare("
+        SELECT id
+        FROM reset_harian
+        WHERE tanggal = ?
+        LIMIT 1
+        FOR UPDATE
     ");
-    $update->bind_param("iiis", $pemasukan, $pengeluaran, $laba, $tgl);
-    $update->execute();
 
-}else{
+    $stmt->bind_param("s", $tanggal);
+    $stmt->execute();
 
-    $insert = $conn->prepare("
+    $sudahDirekap = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($sudahDirekap) {
+        throw new Exception(
+            "Tanggal tersebut sudah pernah direkap."
+        );
+    }
+
+    /* =====================================
+       HITUNG PEMASUKAN AKTUAL
+    ===================================== */
+    $stmt = $conn->prepare("
+        SELECT COALESCE(SUM(nominal), 0) AS total
+        FROM pemasukan
+        WHERE tanggal = ?
+    ");
+
+    $stmt->bind_param("s", $tanggal);
+    $stmt->execute();
+
+    $hasil = $stmt->get_result()->fetch_assoc();
+    $pemasukan = (int)$hasil["total"];
+
+    $stmt->close();
+
+    /* =====================================
+       HITUNG PENGELUARAN AKTUAL
+    ===================================== */
+    $stmt = $conn->prepare("
+        SELECT COALESCE(SUM(nominal), 0) AS total
+        FROM pengeluaran
+        WHERE tanggal = ?
+    ");
+
+    $stmt->bind_param("s", $tanggal);
+    $stmt->execute();
+
+    $hasil = $stmt->get_result()->fetch_assoc();
+    $pengeluaran = (int)$hasil["total"];
+
+    $stmt->close();
+
+    /* =====================================
+       CEK DATA KOSONG
+    ===================================== */
+    if ($pemasukan == 0 && $pengeluaran == 0) {
+        throw new Exception(
+            "Tidak ada data keuangan pada tanggal tersebut."
+        );
+    }
+
+    /* =====================================
+       HITUNG LABA
+    ===================================== */
+    $laba = $pemasukan - $pengeluaran;
+
+    /* =====================================
+       SIMPAN TANDA REKAP DAN RINGKASAN
+       TIDAK MENYALIN KE TABEL BULANAN
+    ===================================== */
+    $stmt = $conn->prepare("
         INSERT INTO reset_harian
-        (tanggal,pemasukan,pengeluaran,laba)
-        VALUES (?,?,?,?)
+        (tanggal, pemasukan, pengeluaran, laba)
+        VALUES (?, ?, ?, ?)
     ");
-    $insert->bind_param("siii", $tgl, $pemasukan, $pengeluaran, $laba);
-    $insert->execute();
-}
 
-/* ==========================================
-   PINDAHKAN PEMASUKAN KE BULANAN
-   (AMBIL NAMA PELANGGAN DARI TABEL PESANAN)
-========================================== */
-
-$dataMasuk = $conn->query("
-    SELECT
-        p.id,
-        p.nominal,
-        p.keterangan,
-        ps.nomor_pesanan,
-        ps.nama_penerima
-    FROM pemasukan p
-    LEFT JOIN pesanan ps
-        ON p.keterangan = CONCAT('Pesanan #', ps.nomor_pesanan)
-    WHERE p.tanggal='$tgl'
-");
-
-while($m = $dataMasuk->fetch_assoc()){
-
-    // Kalau ada pesanan gunakan nomor aslinya
-    $nomor = !empty($m['nomor_pesanan'])
-        ? $m['nomor_pesanan']
-        : "MANUAL-".$m['id'];
-
-    // Kalau tidak ada gunakan Manual
-    $nama = !empty($m['nama_penerima'])
-        ? $m['nama_penerima']
-        : "Pelanggan Manual";
-
-    $cekData = $conn->prepare("
-        SELECT id
-        FROM pemasukan_bulanan
-        WHERE nomor_pesanan=?
-    ");
-    $cekData->bind_param("s", $nomor);
-    $cekData->execute();
-
-    if($cekData->get_result()->num_rows == 0){
-
-        $ins = $conn->prepare("
-            INSERT INTO pemasukan_bulanan
-            (nomor_pesanan,nama_penerima,total,tanggal)
-            VALUES (?,?,?,?)
-        ");
-
-        $ins->bind_param(
-            "ssis",
-            $nomor,
-            $nama,
-            $m['nominal'],
-            $tgl
-        );
-
-        $ins->execute();
-    }
-}
-
-/* ==========================================
-   PINDAHKAN PENGELUARAN KE BULANAN
-========================================== */
-
-$dataKeluar = $conn->query("
-    SELECT *
-    FROM pengeluaran
-    WHERE tanggal='$tgl'
-");
-
-while($k = $dataKeluar->fetch_assoc()){
-
-    $cekData = $conn->prepare("
-        SELECT id
-        FROM pengeluaran_bulanan
-        WHERE tanggal=? AND keterangan=? AND nominal=?
-    ");
-    $cekData->bind_param(
-        "ssi",
-        $tgl,
-        $k['keterangan'],
-        $k['nominal']
+    $stmt->bind_param(
+        "siii",
+        $tanggal,
+        $pemasukan,
+        $pengeluaran,
+        $laba
     );
-    $cekData->execute();
 
-    if($cekData->get_result()->num_rows == 0){
+    $stmt->execute();
+    $stmt->close();
 
-        $ins = $conn->prepare("
-            INSERT INTO pengeluaran_bulanan
-            (keterangan,nominal,tanggal)
-            VALUES (?,?,?)
-        ");
+    /* =====================================
+       SIMPAN TRANSAKSI
+    ===================================== */
+    $conn->commit();
 
-        $ins->bind_param(
-            "sis",
-            $k['keterangan'],
-            $k['nominal'],
-            $tgl
-        );
+    $pesan =
+        "Berhasil merekap laporan harian!\n\n" .
+        "Tanggal: " . $tanggal . "\n" .
+        "Pemasukan: Rp " .
+        number_format($pemasukan, 0, ",", ".") . "\n" .
+        "Pengeluaran: Rp " .
+        number_format($pengeluaran, 0, ",", ".") . "\n" .
+        "Laba: Rp " .
+        number_format($laba, 0, ",", ".") . "\n\n" .
+        "Data transaksi tetap tersimpan.\n" .
+        "Laporan bulanan akan menghitung transaksi aktual.";
 
-        $ins->execute();
-    }
+    echo "<script>
+        alert(" . json_encode($pesan) . ");
+        window.location.href = " . json_encode($urlKembali) . ";
+    </script>";
+
+    exit;
+
+} catch (Throwable $e) {
+
+    $conn->rollback();
+
+    $pesan = "Gagal merekap data: " . $e->getMessage();
+
+    echo "<script>
+        alert(" . json_encode($pesan) . ");
+        window.location.href = " . json_encode($urlKembali) . ";
+    </script>";
+
+    exit;
 }
-
-/* ==========================================
-   HAPUS DATA HARIAN
-========================================== */
-
-$conn->query("DELETE FROM pemasukan WHERE tanggal='$tgl'");
-$conn->query("DELETE FROM pengeluaran WHERE tanggal='$tgl'");
-
-/* ==========================================
-   SELESAI
-========================================== */
-
-header("Location: keuangan_harian.php?tanggal=".$tgl."&reset=1");
-exit;
 ?>

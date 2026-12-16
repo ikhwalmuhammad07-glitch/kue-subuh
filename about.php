@@ -70,7 +70,7 @@ require "header.php";
         <div class="feature-card">
             <div class="icon">🕑</div>
             <h3>Fresh Setiap Hari</h3>
-            <p>Disajikan dengan kondisi yang segar dan siap melayani Anda mulai pukul 02.00 hingga 08.00 WIB, menjamin kelezatan jajanan pasar di saat terbaiknya.</p>
+            <p>Disajikan dengan kondisi yang segar dan siap melayani Anda mulai pukul 04.00 hingga 10.00 WIB, menjamin kelezatan jajanan pasar di saat terbaiknya.</p>
         </div>
 
         <div class="feature-card">

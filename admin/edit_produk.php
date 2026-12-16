@@ -2,39 +2,108 @@
 session_start();
 require "../koneksi.php";
 
-$id = (int)$_GET['id'];
+/* =========================
+   CEK ADMIN
+========================= */
+if (
+    !isset($_SESSION['user']) ||
+    ($_SESSION['user']['role'] ?? '') !== 'admin'
+) {
+    header("Location: ../login.php");
+    exit;
+}
 
-$data = $conn->query("SELECT * FROM produk WHERE id=$id");
-$produk = $data->fetch_assoc();
+/* =========================
+   AMBIL DATA PRODUK
+========================= */
+$id = (int)($_GET['id'] ?? 0);
 
-if(!$produk){
+if ($id <= 0) {
     header("Location: produk.php");
     exit;
 }
 
-if(isset($_POST['update'])){
+$stmt = $conn->prepare("SELECT * FROM produk WHERE id = ?");
+$stmt->bind_param("i", $id);
+$stmt->execute();
 
-    $nama = $_POST['nama'];
-    $harga = $_POST['harga'];
-    $stok = $_POST['stok'];
-    $deskripsi = $_POST['deskripsi'];
+$data = $stmt->get_result();
+$produk = $data->fetch_assoc();
+
+if (!$produk) {
+    header("Location: produk.php");
+    exit;
+}
+
+/* =========================
+   UPDATE PRODUK
+========================= */
+if (isset($_POST['update'])) {
+
+    $nama = trim($_POST['nama']);
+    $harga = (int)$_POST['harga'];
+    $stok = (int)$_POST['stok'];
+    $deskripsi = trim($_POST['deskripsi']);
 
     $gambar = $produk['gambar'];
 
-    if(!empty($_FILES['gambar']['name'])){
-        $gambar = $_FILES['gambar']['name'];
-        move_uploaded_file(
+    if (
+        isset($_FILES['gambar']) &&
+        $_FILES['gambar']['error'] === UPLOAD_ERR_OK
+    ) {
+
+        $namaFile = basename($_FILES['gambar']['name']);
+        $ekstensi = strtolower(pathinfo($namaFile, PATHINFO_EXTENSION));
+
+        $ekstensiDiizinkan = ['jpg', 'jpeg', 'png', 'webp'];
+
+        if (!in_array($ekstensi, $ekstensiDiizinkan, true)) {
+            echo "<script>
+                alert('Format gambar harus JPG, JPEG, PNG, atau WEBP!');
+                window.history.back();
+            </script>";
+            exit;
+        }
+
+        $gambarBaru = uniqid('produk_', true) . '.' . $ekstensi;
+        $tujuan = "../assets/" . $gambarBaru;
+
+        if (move_uploaded_file(
             $_FILES['gambar']['tmp_name'],
-            "../assets/".$gambar
-        );
+            $tujuan
+        )) {
+            $gambar = $gambarBaru;
+        } else {
+            echo "<script>
+                alert('Gagal mengunggah gambar!');
+                window.history.back();
+            </script>";
+            exit;
+        }
     }
 
-    $stmt = $conn->prepare("UPDATE produk SET nama=?, harga=?, stok=?, deskripsi=?, gambar=? WHERE id=?");
-    $stmt->bind_param("siissi",$nama,$harga,$stok,$deskripsi,$gambar,$id);
-    $stmt->execute();
+    $stmt = $conn->prepare("
+        UPDATE produk
+        SET nama = ?, harga = ?, stok = ?, deskripsi = ?, gambar = ?
+        WHERE id = ?
+    ");
 
-    header("Location: produk.php");
-    exit;
+    $stmt->bind_param(
+        "siissi",
+        $nama,
+        $harga,
+        $stok,
+        $deskripsi,
+        $gambar,
+        $id
+    );
+
+    if ($stmt->execute()) {
+        header("Location: produk.php");
+        exit;
+    } else {
+        echo "<script>alert('Gagal memperbarui produk!');</script>";
+    }
 }
 ?>
 
@@ -42,65 +111,166 @@ if(isset($_POST['update'])){
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<title>Edit Produk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Edit Produk - Kue Subuh</title>
+
 <link rel="stylesheet" href="../assets/style.css">
+
+<style>
+.edit-produk-card {
+    background: #fff;
+    padding: 28px;
+    border-radius: 15px;
+    box-shadow: 0 5px 18px rgba(0,0,0,.06);
+    max-width: 850px;
+}
+
+.edit-produk-card h2 {
+    color: #25254A;
+    margin-top: 0;
+    margin-bottom: 25px;
+}
+
+.edit-produk-card .admin-form label {
+    display: block;
+    margin: 15px 0 7px;
+    color: #25254A;
+    font-weight: 600;
+}
+
+.edit-produk-card .admin-form input,
+.edit-produk-card .admin-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.foto-produk-sekarang {
+    margin: 10px 0 15px;
+}
+
+.foto-produk-sekarang img {
+    width: 140px;
+    height: 140px;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 1px solid #eee;
+}
+
+.edit-produk-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+}
+
+@media(max-width: 600px) {
+    .edit-produk-card {
+        padding: 18px;
+    }
+}
+</style>
 </head>
+
 <body>
 
 <div class="admin">
 
-<aside class="sidebar">
-    <h2>Kue Subuh</h2>
+    <!-- SIDEBAR BERSAMA -->
+    <?php include "sidebar.php"; ?>
 
-    <a href="dashboard.php">📊 Dashboard</a>
-    <a href="produk.php">📦 Produk</a>
-    <a href="pesanan.php">🚚 Pesanan</a>
+    <!-- CONTENT -->
+    <main class="content">
 
-    <p class="menu-title">KEUANGAN</p>
+        <div class="page-header-admin">
+            <div>
+                <h1>Edit Produk</h1>
+                <p>Perbarui informasi produk Kue Subuh</p>
+            </div>
+        </div>
 
-    <a href="keuangan_harian.php">💰 Keuangan Harian</a>
-    <a href="keuangan_bulanan.php">📅 Keuangan Bulanan</a>
+        <div class="edit-produk-card">
 
-    <a href="../index.php" target="_blank">🌐 Lihat Website</a>
-    <a href="review.php">⭐ Review Pelanggan</a>
-    <a href="../logout.php">🚪 Logout</a>
-</aside>
+            <h2>📝 Form Edit Produk</h2>
 
-<main class="content">
+            <form
+                method="POST"
+                enctype="multipart/form-data"
+                class="admin-form"
+            >
 
-<div class="admin-card">
-<h2>Edit Produk</h2>
+                <label>Nama Produk</label>
+                <input
+                    type="text"
+                    name="nama"
+                    value="<?= htmlspecialchars($produk['nama']) ?>"
+                    required
+                >
 
-<form method="post" enctype="multipart/form-data" class="admin-form">
+                <label>Harga</label>
+                <input
+                    type="number"
+                    name="harga"
+                    value="<?= (int)$produk['harga'] ?>"
+                    min="0"
+                    required
+                >
 
-<label>Nama Produk</label>
-<input type="text" name="nama" value="<?= $produk['nama'] ?>" required>
+                <label>Stok</label>
+                <input
+                    type="number"
+                    name="stok"
+                    value="<?= (int)$produk['stok'] ?>"
+                    min="0"
+                    required
+                >
 
-<label>Harga</label>
-<input type="number" name="harga" value="<?= $produk['harga'] ?>" required>
+                <label>Deskripsi</label>
+                <textarea
+                    name="deskripsi"
+                    rows="4"
+                ><?= htmlspecialchars($produk['deskripsi'] ?? '') ?></textarea>
 
-<label>Stok</label>
-<input type="number" name="stok" value="<?= $produk['stok'] ?>" required>
+                <label>Foto Saat Ini</label>
 
-<label>Deskripsi</label>
-<textarea name="deskripsi" rows="4"><?= $produk['deskripsi'] ?></textarea>
+                <div class="foto-produk-sekarang">
+                    <?php if (!empty($produk['gambar'])): ?>
+                        <img
+                            src="../assets/<?= htmlspecialchars($produk['gambar']) ?>"
+                            alt="Foto <?= htmlspecialchars($produk['nama']) ?>"
+                        >
+                    <?php else: ?>
+                        <p>Belum ada foto produk.</p>
+                    <?php endif; ?>
+                </div>
 
-<label>Foto Saat Ini</label><br>
-<img src="../assets/<?= $produk['gambar'] ?>" width="120" style="border-radius:10px;"><br><br>
+                <label>Ganti Foto (Opsional)</label>
+                <input
+                    type="file"
+                    name="gambar"
+                    accept=".jpg,.jpeg,.png,.webp"
+                >
 
-<label>Ganti Foto (opsional)</label>
-<input type="file" name="gambar">
+                <div class="edit-produk-actions">
+                    <button
+                        type="submit"
+                        class="btn-save"
+                        name="update"
+                    >
+                        Update Produk
+                    </button>
 
-<br>
+                    <a href="produk.php" class="btn-outline">
+                        Batal
+                    </a>
+                </div>
 
-<button class="btn-save" name="update">Update Produk</button>
-<a href="produk.php" class="btn-outline">Batal</a>
+            </form>
 
-</form>
+        </div>
 
-</div>
+    </main>
 
-</main>
 </div>
 
 </body>

@@ -66,22 +66,8 @@ $keluar = $stmt->get_result();
 
 <div class="admin">
 
-<aside class="sidebar">
-    <h2>Kue Subuh</h2>
 
-    <a href="dashboard.php">📊 Dashboard</a>
-    <a href="produk.php">📦 Produk</a>
-    <a href="pesanan.php">🚚 Pesanan</a>
-
-    <p class="menu-title">KEUANGAN</p>
-
-    <a href="keuangan_harian.php">💰 Keuangan Harian</a>
-    <a href="keuangan_bulanan.php">📅 Keuangan Bulanan</a>
-
-    <a href="../index.php" target="_blank">🌐 Lihat Website</a>
-    <a href="review.php">⭐ Review Pelanggan</a>
-    <a href="../logout.php">🚪 Logout</a>
-</aside>
+<?php include "sidebar.php"; ?>
 
 <main class="content">
 

@@ -1,1 +1,22 @@
-/database.sql
+# Environment dan konfigurasi rahasia
+.env
+.env.*
+!.env.example
+
+# File konfigurasi rahasia
+midtrans_secret.php
+
+# Backup
+*.sql
+*.sql.zip
+
+# Log
+*.log
+
+# Rahasia Midtrans
+/midtrans_secret.php
+
+# Environment
+.env
+.env.*
+!.env.example

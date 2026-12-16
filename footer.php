@@ -24,6 +24,8 @@
             <a href="produk.php">Produk</a>
             <a href="about.php">Tentang</a>
             <a href="#kontak">Kontak</a>
+            <a href="syarat_ketentuan.php">Syarat & Ketentuan</a>
+            <a href="kebijakan_privasi.php">Kebijakan Privasi</a>
         </div>
 
         <!-- Kontak -->
